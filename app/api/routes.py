@@ -1,10 +1,11 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_core.runnables.history import RunnableWithMessageHistory
+from langchain_core.messages import HumanMessage, ToolMessage
 from app.services.openai_client import get_llm
 from app.memory.memory import get_session_history
 from app.config.prompts import SYSTEM_PROMPT
+from app.tools.basic_tools import tools
 
 
 router = APIRouter()
@@ -30,22 +31,40 @@ prompt = ChatPromptTemplate.from_messages([
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     llm = get_llm()
+    llm_with_tools = llm.bind_tools(tools)
 
-    chain = prompt | llm
+    history = get_session_history(request.session_id)
 
-    chain_with_history = RunnableWithMessageHistory(
-        chain,
-        get_session_history,
-        input_messages_key="input",
-        history_messages_key="history",
+    messages = prompt.format_messages(
+        history=history.messages,
+        input=request.message,
     )
 
-    result = await chain_with_history.ainvoke(
-        {"input": request.message},
-        config={"configurable": {"session_id": request.session_id}},
-    )
+    result = await llm_with_tools.ainvoke(messages)
+
+    if result.tool_calls:
+        messages.append(result)
+
+        for tool_call in result.tool_calls:
+            for t in tools:
+                if t.name == tool_call["name"]:
+                    tool_result = t.invoke(tool_call["args"])
+                    messages.append(
+                        ToolMessage(
+                            content=str(tool_result),
+                            tool_call_id=tool_call["id"],
+                        )
+                    )
+
+        final_result = await llm_with_tools.ainvoke(messages)
+        response_text = final_result.content
+    else:
+        response_text = result.content
+
+    history.add_user_message(request.message)
+    history.add_ai_message(response_text)
 
     return ChatResponse(
-        response=result.content,
+        response=response_text,
         session_id=request.session_id,
     )

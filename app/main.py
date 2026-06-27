@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from app.config.settings import settings
 from app.api.routes import router
 
@@ -8,9 +9,17 @@ app = FastAPI(
     debug=settings.debug,
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(router, prefix="/api/v1")
 
 
-@app.get("/")
-async def root():
-    return {"message": f"{settings.app_name} is running"}
+@app.get("/health")
+async def health():
+    return {"status": "ok", "app": settings.app_name}

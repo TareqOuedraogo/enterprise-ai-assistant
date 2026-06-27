@@ -4,6 +4,7 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables.history import RunnableWithMessageHistory
 from app.services.openai_client import get_llm
 from app.memory.memory import get_session_history
+from app.config.prompts import SYSTEM_PROMPT
 
 
 router = APIRouter()
@@ -20,7 +21,7 @@ class ChatResponse(BaseModel):
 
 
 prompt = ChatPromptTemplate.from_messages([
-    ("system", "Tu es un assistant IA d'entreprise. Tu es professionnel, précis et utile."),
+    ("system", SYSTEM_PROMPT),
     MessagesPlaceholder(variable_name="history"),
     ("human", "{input}"),
 ])

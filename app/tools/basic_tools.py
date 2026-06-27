@@ -1,5 +1,6 @@
 from langchain_core.tools import tool
 from datetime import datetime
+from app.rag.rag_service import search_company_documents
 
 
 @tool
@@ -19,4 +20,4 @@ def get_current_datetime() -> str:
     return now.strftime("Nous sommes le %d/%m/%Y à %H:%M")
 
 
-tools = [calculator, get_current_datetime]
+tools = [calculator, get_current_datetime, search_company_documents]
